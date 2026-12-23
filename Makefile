@@ -47,7 +47,7 @@ lint: golangci-lint
 # Download golangci-lint locally, built with the Go toolchain required by go.mod
 LOCALBIN ?= $(CURDIR)/bin
 GOLANGCI_LINT ?= $(LOCALBIN)/golangci-lint
-GOLANGCI_LINT_VERSION ?= v2.13.2
+GOLANGCI_LINT_VERSION ?= v2.16.0
 
 .PHONY: golangci-lint
 golangci-lint: $(GOLANGCI_LINT)
