@@ -317,6 +317,35 @@ func TestMXPriorityIsPartOfTheTarget(t *testing.T) {
 	checkWrites(t, fake, `POST /my/products/example.com/dns/records/ {"comment":"Managed by External-DNS","data":"mail2.example.com","name":"example.com","priority":20,"ttl":300,"type":"MX"}`)
 }
 
+func srvRecord(id int, name, data string, priority, ttl int) map[string]any {
+	r := record(id, name, "SRV", data, ttl)
+	r["priority"] = priority
+	return r
+}
+
+func TestSRVTargetEndsWithADot(t *testing.T) {
+	for _, data := range []string{"10 443 host.example.net", "10 443 host.example.net."} {
+		existing := map[string][]map[string]any{"example.com": {srvRecord(1, "_autodiscover._tcp", data, 10, 300)}}
+
+		handler, fake := newFakeHandler(t, exampleDomain, existing)
+		recorder := httptest.NewRecorder()
+		handler.GetRecords(recorder, httptest.NewRequest(http.MethodGet, "/records", nil))
+		var endpoints []endpoint
+		if err := json.NewDecoder(recorder.Body).Decode(&endpoints); err != nil {
+			t.Fatalf("decode: %v", err)
+		}
+		if len(endpoints) != 1 || strings.Join(endpoints[0].Targets, ",") != "10 10 443 host.example.net." {
+			t.Errorf("listed as %q: endpoints = %+v, want target %q", data, endpoints, "10 10 443 host.example.net.")
+		}
+
+		body := `{"updateNew": [{"dnsName": "_autodiscover._tcp.example.com", "recordType": "SRV", "recordTTL": 300, "targets": ["10 10 443 host.example.net."]}]}`
+		if recorder := post(t, handler.ApplyChanges, body); recorder.Code != http.StatusNoContent {
+			t.Fatalf("status = %d, body %q", recorder.Code, recorder.Body.String())
+		}
+		checkWrites(t, fake)
+	}
+}
+
 func TestMXPriorityIsKeptWhenOnlyTTLChanges(t *testing.T) {
 	handler, fake := newFakeHandler(t, exampleDomain, map[string][]map[string]any{
 		"example.com": {mxRecord(1, "@", "mail.example.com", 10, 300)},
