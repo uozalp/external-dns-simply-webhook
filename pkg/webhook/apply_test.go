@@ -346,6 +346,18 @@ func TestSRVTargetEndsWithADot(t *testing.T) {
 	}
 }
 
+func TestSRVTargetIsWrittenWithADotWhenOnlyTTLChanges(t *testing.T) {
+	handler, fake := newFakeHandler(t, exampleDomain, map[string][]map[string]any{
+		"example.com": {srvRecord(1, "_autodiscover._tcp", "10 443 host.example.net", 10, 300)},
+	})
+
+	body := `{"updateNew": [{"dnsName": "_autodiscover._tcp.example.com", "recordType": "SRV", "recordTTL": 60, "targets": ["10 10 443 host.example.net."]}]}`
+	if recorder := post(t, handler.ApplyChanges, body); recorder.Code != http.StatusNoContent {
+		t.Fatalf("status = %d, body %q", recorder.Code, recorder.Body.String())
+	}
+	checkWrites(t, fake, `PUT /my/products/example.com/dns/records/1/ {"comment":"Managed by External-DNS","data":"10 443 host.example.net.","name":"_autodiscover._tcp.example.com","priority":10,"ttl":60,"type":"SRV"}`)
+}
+
 func TestMXPriorityIsKeptWhenOnlyTTLChanges(t *testing.T) {
 	handler, fake := newFakeHandler(t, exampleDomain, map[string][]map[string]any{
 		"example.com": {mxRecord(1, "@", "mail.example.com", 10, 300)},
