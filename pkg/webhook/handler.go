@@ -455,12 +455,18 @@ func ttlOrDefault(ttl int) int {
 }
 
 // recordTarget is a record value in ExternalDNS form: MX and SRV values start
-// with the priority, which Simply.com keeps in a separate field.
+// with the priority, which Simply.com keeps in a separate field. ExternalDNS
+// requires an SRV host to end with a dot and compares targets as text, so an
+// SRV record that is listed without the dot would be updated on every sync.
 func recordTarget(r simply.Record) string {
-	if r.Priority == nil {
-		return r.Data
+	data := r.Data
+	if r.Type == "SRV" && !strings.HasSuffix(data, ".") {
+		data += "."
 	}
-	return fmt.Sprintf("%d %s", *r.Priority, r.Data)
+	if r.Priority == nil {
+		return data
+	}
+	return fmt.Sprintf("%d %s", *r.Priority, data)
 }
 
 // splitTarget is the reverse of recordTarget
